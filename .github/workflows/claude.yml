@@ -166,6 +166,3 @@ jobs:
           ANTHROPIC_BASE_URL: "http://127.0.0.1:3457"
           ANTHROPIC_AUTH_TOKEN: "local-bridge"
           ANTHROPIC_API_KEY: ""
-
-        additional_permissions: |
-          actions: read
