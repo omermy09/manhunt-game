@@ -1,0 +1,426 @@
+/*
+ * LiveMap stilleri.
+ *
+ * Leaflet'in kendi stylesheet'i (`leaflet/dist/leaflet.css`) LiveMap.tsx içinde
+ * import edilir; buradaki kurallar yalnızca bizim işaretçilerimiz ve mobil
+ * arayüz katmanı içindir.
+ *
+ * Mobil hedefler: iOS Safari 13+ / Chrome for Android.
+ *  - `100dvh` + `@supports` geri dönüşümü: iOS adres barı kaybolup gelirken
+ *    harita ekrandan taşmaz.
+ *  - `env(safe-area-inset-*)`: notch / home indicator altına gömülen overlay'ler.
+ *  - `touch-action: manipulation`: çift dokunma yakınlaştırmasını engeller,
+ *    Leaflet'nin kendi pan/zoom hareketlerine dokunmaz.
+ */
+
+.mh-livemap {
+  position: relative;
+  width: 100%;
+  /* fallback: dvh desteklemeyen tarayıcılar */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #e5e7eb;
+}
+
+@supports not (height: 100dvh) {
+  .mh-livemap {
+    height: 100vh;
+  }
+}
+
+.mh-livemap__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Leaflet konteyneri her zaman ölçü alabilmeli. */
+  z-index: 0;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  /*
+   * `touch-action` BİLİNÇLİ olarak burada ayarlanmıyor: Leaflet,
+   * `.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom` üzerinde
+   * `touch-action: none` ilan eder ve pan/pinch davranışını kendisi yönetir.
+   * Buraya yazacağımız bir değer (ör. `manipulation`) çift dokunma
+   * yakınlaştırmasını bozar ya da Leaflet'nin kurallarıyla çelişirdi.
+   */
+}
+
+/* Overlay butonlarında 300ms dokunma gecikmesini kaldırır (haritaya dokunmaz). */
+.mh-overlay,
+.mh-players,
+.mh-banner {
+  touch-action: manipulation;
+}
+
+/* Leaflet attribution'ı mobilde küçük; okunur ama sade tutuyoruz. */
+.mh-livemap .leaflet-control-attribution {
+  font-size: 10px;
+  padding: 1px 6px;
+  background: rgb(255 255 255 / 0.75);
+  backdrop-filter: blur(2px);
+}
+
+/* ---------------------------------------------------------------------------
+ * Oyuncu işaretçileri
+ * ------------------------------------------------------------------------ */
+
+.mh-marker {
+  position: relative;
+  display: block;
+  /* Leaflet'nin varsayılan divIcon beyaz kutusunu kaldırır. */
+  background: transparent;
+  border: none;
+}
+
+.mh-marker__dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  background: var(--mh-marker-color, #2563eb);
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 1px var(--mh-marker-ring, #1e3a8a),
+    0 2px 6px rgb(0 0 0 / 0.35);
+  /* iOS Safari'de sub-pixel titremeyi azaltır */
+  will-change: transform;
+}
+
+.mh-marker__pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  background: var(--mh-marker-color, #2563eb);
+  opacity: 0.45;
+  animation: mh-pulse 2s ease-out infinite;
+}
+
+@keyframes mh-pulse {
+  0% {
+    scale: 1;
+    opacity: 0.45;
+  }
+  70% {
+    scale: 3;
+    opacity: 0;
+  }
+  100% {
+    scale: 3;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-marker__pulse {
+    animation: none;
+    opacity: 0.2;
+  }
+}
+
+.mh-marker__label {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--mh-marker-color, #2563eb);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  /* Etiket pan sırasında gereksiz repaint yapmasın */
+  pointer-events: none;
+}
+
+/* Leaflet tooltip/popup görselleri */
+.mh-tooltip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+
+.mh-popup__body {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.mh-popup__body strong {
+  font-size: 14px;
+}
+
+.mh-popup__body span {
+  color: #475569;
+}
+
+/* ---------------------------------------------------------------------------
+ * Overlay arayüzü
+ * ------------------------------------------------------------------------ */
+
+.mh-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px
+    calc(10px + env(safe-area-inset-bottom)) 12px;
+  pointer-events: none;
+  z-index: 500;
+}
+
+.mh-overlay--top {
+  top: 0;
+  flex-wrap: wrap;
+}
+
+.mh-overlay--bottom {
+  bottom: 0;
+  font-size: 11px;
+  color: #334155;
+  justify-content: center;
+  gap: 12px;
+}
+
+.mh-overlay__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.mh-overlay > * {
+  pointer-events: auto;
+}
+
+.mh-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.9);
+  color: #0f172a;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.15);
+  backdrop-filter: blur(4px);
+}
+
+.mh-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #94a3b8;
+}
+
+.mh-status[data-status="tracking"] .mh-status__dot {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgb(22 163 74 / 0.25);
+}
+
+.mh-status[data-status="locating"] .mh-status__dot {
+  background: #f59e0b;
+}
+
+.mh-status[data-status="denied"] .mh-status__dot,
+.mh-status[data-status="unavailable"] .mh-status__dot,
+.mh-status[data-status="timeout"] .mh-status__dot,
+.mh-status[data-status="unsupported"] .mh-status__dot {
+  background: #dc2626;
+}
+
+.mh-button {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  border: none;
+  background: #0f172a;
+  color: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
+  cursor: pointer;
+  /* iOS'ta dokunma vurgusu kalmasın */
+  -webkit-tap-highlight-color: transparent;
+  min-height: 36px;
+}
+
+.mh-button[aria-pressed="true"] {
+  background: #16a34a;
+}
+
+.mh-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mh-legend {
+  position: absolute;
+  left: 12px;
+  bottom: calc(44px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.15);
+  backdrop-filter: blur(4px);
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f172a;
+  z-index: 500;
+}
+
+.mh-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mh-legend__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
+  flex: none;
+}
+
+.mh-players {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  max-height: 45%;
+  overflow-y: auto;
+  /* iOS'ta akıcı kaydırma */
+  -webkit-overflow-scrolling: touch;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.2);
+  z-index: 600;
+}
+
+.mh-players__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.mh-players__row[data-stale] {
+  opacity: 0.55;
+}
+
+.mh-players__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mh-players__role {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.mh-players__distance {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: #334155;
+}
+
+.mh-players__empty {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.mh-banner {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(58px + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #7c2d12;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.15);
+  z-index: 700;
+}
+
+/* ---------------------------------------------------------------------------
+ * Dinamik import / hata durumu iskeleti (LiveMapDynamic)
+ * ------------------------------------------------------------------------ */
+
+.mh-fallback {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 200px;
+  height: 100vh;
+  height: 100dvh;
+  font-size: 13px;
+  color: #475569;
+  background: repeating-linear-gradient(
+    45deg,
+    #eef2f7,
+    #eef2f7 12px,
+    #e5e7eb 12px,
+    #e5e7eb 24px
+  );
+}
+
+.mh-fallback__spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 2px solid #cbd5e1;
+  border-top-color: #0f172a;
+  animation: mh-spin 0.8s linear infinite;
+}
+
+@keyframes mh-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-fallback__spinner {
+    animation-duration: 2.4s;
+  }
+}
