@@ -16,8 +16,45 @@ Tarayıcında [http://localhost:3000](http://localhost:3000) adresini aç ve say
 ## Dizin Yapısı
 
 - `src/app` — App Router sayfaları ve düzenleri
+- `src/app/api/game` — oyun durum uç noktası (konum güncelleme/çekme, yakalama)
+- `src/lib/game-engine.ts` — oyun durum makinesi, Haversine mesafe ve oda kaydı
 - `src/components/map` — harita bileşenleri (Leaflet / react-leaflet)
 - `src/components/lobby` — lobi bileşenleri
+
+## Oyun Döngüsü
+
+`src/lib/game-engine.ts` tur yaşam döngüsünü `waiting → hiding → hunting → finished`
+aşamalarıyla yönetir; aşama geçişleri `phaseEndsAt` üzerinden saate göre otomatik olur.
+`distanceMeters()` Haversine formülüyle iki koordinat arası mesafeyi **metre** cinsinden,
+`isWithinCatchRadius()` ise yakalama (ebeleme) yarıçapı kontrolünü yapar.
+
+## Oyun API'si
+
+Tüm yazma işlemleri tek uç noktadan geçer, kararlar sunucuda hesaplanır:
+
+```bash
+# odaya katıl
+curl -X POST localhost:3000/api/game -H 'Content-Type: application/json' \
+  -d '{"action":"join","playerId":"p1","role":"hider"}'
+
+# turu başlat (saklanma süresi)
+curl -X POST localhost:3000/api/game -H 'Content-Type: application/json' \
+  -d '{"action":"start"}'
+
+# konum gönder
+curl -X POST localhost:3000/api/game -H 'Content-Type: application/json' \
+  -d '{"action":"position","playerId":"p1","position":{"lat":41.0,"lng":29.0}}'
+
+# yakalama dene
+curl -X POST localhost:3000/api/game -H 'Content-Type: application/json' \
+  -d '{"action":"catch","hunterId":"p2","hiderId":"p1"}'
+
+# durumu çek
+curl 'localhost:3000/api/game?room=default'
+```
+
+Oda durumu şimdilik bellek içindedir (`globalThis` üzerinde); sunucusuz dağıtımda veya
+birden çok örnekte kalıcı bir veri katmanıyla (Redis/Postgres) değiştirilmelidir.
 
 ## Üretim
 
