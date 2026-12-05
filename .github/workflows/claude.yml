@@ -37,53 +37,83 @@ jobs:
           cat << 'EOF' > /tmp/evren-bridge.js
           const http = require('http');
           const fs = require('fs');
+
+          function extractText(content) {
+            if (typeof content === 'string') return content;
+            if (!Array.isArray(content)) return '';
+            return content
+              .filter(b => b.type === 'text')
+              .map(b => b.text)
+              .join('\n');
+          }
+
           http.createServer(async (req, res) => {
             if (req.method !== 'POST' || !req.url.includes('/messages')) {
-              res.writeHead(404); return res.end();
+              res.writeHead(404);
+              return res.end();
             }
+
             let body = '';
             for await (const chunk of req) body += chunk;
             const data = JSON.parse(body);
 
-            const messages = [];
+            const systemParts = [];
             if (data.system) {
-              const sysText = Array.isArray(data.system) ? data.system.map(s => s.text).join('\n') : data.system;
-              messages.push({ role: 'system', content: sysText });
+              const sysText = Array.isArray(data.system)
+                ? data.system.map(s => s.text || '').join('\n')
+                : String(data.system);
+              if (sysText.trim()) systemParts.push(sysText.trim());
             }
+
+            const nonSystemMessages = [];
             for (const m of (data.messages || [])) {
+              if (m.role === 'system') {
+                const txt = extractText(m.content);
+                if (txt.trim()) systemParts.push(txt.trim());
+                continue;
+              }
+
               if (typeof m.content === 'string') {
-                messages.push({ role: m.role, content: m.content });
+                nonSystemMessages.push({ role: m.role, content: m.content });
               } else if (Array.isArray(m.content)) {
-                const text = m.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+                const text = extractText(m.content);
                 const toolUses = m.content.filter(b => b.type === 'tool_use');
                 const toolResults = m.content.filter(b => b.type === 'tool_result');
+
                 if (toolResults.length) {
                   for (const tr of toolResults) {
-                    messages.push({
+                    nonSystemMessages.push({
                       role: 'tool',
                       tool_call_id: tr.tool_use_id,
                       content: typeof tr.content === 'string' ? tr.content : JSON.stringify(tr.content)
                     });
                   }
                 } else {
-                  const msg = { role: m.role, content: text || '' };
+                  const msg = { role: m.role, content: text || (toolUses.length ? null : '') };
                   if (toolUses.length) {
                     msg.tool_calls = toolUses.map(tu => ({
                       id: tu.id,
                       type: 'function',
-                      function: { name: tu.name, arguments: JSON.stringify(tu.input) }
+                      function: { name: tu.name, arguments: JSON.stringify(tu.input || {}) }
                     }));
                   }
-                  messages.push(msg);
+                  nonSystemMessages.push(msg);
                 }
               }
             }
+
+            const messages = [];
+            if (systemParts.length > 0) {
+              messages.push({ role: 'system', content: systemParts.join('\n\n') });
+            }
+            messages.push(...nonSystemMessages);
 
             const payload = {
               model: data.model || 'auto',
               messages,
               max_tokens: Math.min(data.max_tokens || 4096, 8192)
             };
+
             if (data.tools?.length) {
               payload.tools = data.tools.map(t => ({
                 type: 'function',
@@ -133,7 +163,10 @@ jobs:
               model: payload.model,
               content,
               stop_reason: choice.tool_calls?.length ? 'tool_use' : 'end_turn',
-              usage: { input_tokens: result.usage?.prompt_tokens || 0, output_tokens: result.usage?.completion_tokens || 0 }
+              usage: {
+                input_tokens: result.usage?.prompt_tokens || 0,
+                output_tokens: result.usage?.completion_tokens || 0
+              }
             };
 
             if (data.stream) {
