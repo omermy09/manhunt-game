@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Harita rolleri — src/components/map/types.ts içindeki PLAYER_ROLES ile aynı. */
+  --mh-hunter: #dc2626;
+  --mh-runner: #2563eb;
 }
 
 @theme inline {
