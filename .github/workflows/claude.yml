@@ -36,6 +36,7 @@ jobs:
         run: |
           cat << 'EOF' > /tmp/evren-bridge.js
           const http = require('http');
+          const fs = require('fs');
           http.createServer(async (req, res) => {
             if (req.method !== 'POST' || !req.url.includes('/messages')) {
               res.writeHead(404); return res.end();
@@ -65,7 +66,7 @@ jobs:
                     });
                   }
                 } else {
-                  const msg = { role: m.role, content: text || null };
+                  const msg = { role: m.role, content: text || '' };
                   if (toolUses.length) {
                     msg.tool_calls = toolUses.map(tu => ({
                       id: tu.id,
@@ -81,12 +82,16 @@ jobs:
             const payload = {
               model: data.model || 'auto',
               messages,
-              max_tokens: data.max_tokens || 8192
+              max_tokens: Math.min(data.max_tokens || 4096, 8192)
             };
             if (data.tools?.length) {
               payload.tools = data.tools.map(t => ({
                 type: 'function',
-                function: { name: t.name, description: t.description, parameters: t.input_schema }
+                function: {
+                  name: t.name,
+                  description: (t.description || '').slice(0, 1000),
+                  parameters: t.input_schema
+                }
               }));
             }
 
@@ -101,6 +106,7 @@ jobs:
 
             if (!upstream.ok) {
               const err = await upstream.text();
+              fs.appendFileSync('/tmp/bridge-error.log', `STATUS ${upstream.status}: ${err}\n`);
               res.writeHead(upstream.status, { 'Content-Type': 'application/json' });
               return res.end(err);
             }
@@ -161,8 +167,13 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_args: "--model auto"
+          show_full_output: "true"
+          claude_args: '--model auto --allowedTools "Write,Edit,MultiEdit,Bash,Read,Glob,Grep,LS"'
         env:
           ANTHROPIC_BASE_URL: "http://127.0.0.1:3457"
           ANTHROPIC_AUTH_TOKEN: "local-bridge"
           ANTHROPIC_API_KEY: ""
+
+      - name: Print Bridge Errors
+        if: failure()
+        run: cat /tmp/bridge-error.log || true
