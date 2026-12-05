@@ -38,8 +38,10 @@ import { LiveMapDynamic } from "@/components/map";
 - `useGeolocation` — `navigator.geolocation.watchPosition` sarmalayıcısı; izin,
   zaman aşımı ve "sinyal yok" durumlarını ayrıştırır, iOS'ta arka plana alınıp
   geri dönüldüğünde aboneliği yeniler.
-- `markers.ts` — saf CSS `divIcon` işaretçileri, `distanceInMeters` (haversine)
-  ve `formatMeters`. Oyuncu adları `escapeHtml` ile kaçırılır.
+- `markers.ts` — saf CSS `divIcon` işaretçileri (oyuncu adları `escapeHtml` ile
+  kaçırılır); `geo.ts` — Leaflet'e bağımlı olmayan `distanceInMeters` (haversine)
+  ve `formatMeters`. Leaflet'i sunucu bundle'ına sokmamak için barrel (`index.ts`)
+  yalnızca `geo.ts`'i dışa açar.
 
 Harita `100dvh` + `env(safe-area-inset-*)` ile mobil ekranlara göre boyutlanır;
 `layout.tsx` içindeki `viewport.viewportFit = "cover"` iOS safe-area

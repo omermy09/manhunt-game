@@ -4,7 +4,8 @@ import type { DivIcon } from "leaflet";
 import { Marker, Popup, Tooltip } from "react-leaflet";
 import { useMemo } from "react";
 
-import { createPlayerIcon, distanceInMeters, formatMeters } from "./markers";
+import { createPlayerIcon } from "./markers";
+import { distanceInMeters, formatMeters } from "./geo";
 import { PLAYER_ROLES, type MapPlayer } from "./types";
 
 export interface PlayerMarkerProps {

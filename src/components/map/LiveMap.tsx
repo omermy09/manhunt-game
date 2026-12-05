@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import "./map.css";
 
-import { createSelfIcon, formatMeters } from "./markers";
+import { createSelfIcon } from "./markers";
+import { formatMeters } from "./geo";
 import { PlayerMarker } from "./PlayerMarker";
 import {
   DEFAULT_CENTER,

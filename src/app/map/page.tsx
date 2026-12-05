@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { LiveMapDynamic } from "@/components/map/LiveMapDynamic";
-import { DEFAULT_CENTER, type MapPlayer } from "@/components/map/types";
+import { DEFAULT_CENTER, type MapPlayer } from "@/components/map";
 
 export const metadata: Metadata = {
   title: "Canlı Harita — Manhunt",
